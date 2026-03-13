@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dependable — Daily Schedule</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --color-bg: #ffffff;
+    --color-bg-secondary: #f5f4f0;
+    --color-text-primary: #1a1a18;
+    --color-text-secondary: #5f5e5a;
+    --color-text-tertiary: #888780;
+    --color-border: rgba(0,0,0,0.12);
+    --color-border-secondary: rgba(0,0,0,0.22);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-bg: #1a1a18;
+      --color-bg-secondary: #242422;
+      --color-text-primary: #f0efe8;
+      --color-text-secondary: #b4b2a9;
+      --color-text-tertiary: #888780;
+      --color-border: rgba(255,255,255,0.1);
+      --color-border-secondary: rgba(255,255,255,0.2);
+    }
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--color-bg);
+    color: var(--color-text-primary);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  .sched {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 2rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 0.5px solid var(--color-border);
+  }
+
+  .header-left .date {
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .header-left .title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+    color: var(--color-text-primary);
+    line-height: 1.1;
+  }
+
+  .word-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .word-badge .label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+  }
+
+  .word-badge .word {
+    font-family: 'DM Serif Display', serif;
+    font-size: 15px;
+    color: #1D9E75;
+    border: 0.5px solid #1D9E75;
+    padding: 5px 12px;
+    border-radius: 20px;
+  }
+
+  .day-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 1.5rem;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .day-tabs::-webkit-scrollbar { display: none; }
+
+  .day-tab {
+    flex-shrink: 0;
+    padding: 6px 13px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: 'DM Sans', sans-serif;
+    border: 0.5px solid var(--color-border-secondary);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .day-tab.active {
+    background: #1D9E75;
+    border-color: #1D9E75;
+    color: #ffffff;
+  }
+
+  .day-tab.rest {
+    color: var(--color-text-tertiary);
+    border-style: dashed;
+  }
+
+  .block {
+    margin-bottom: 0.75rem;
+    border-radius: var(--radius-lg);
+    border: 0.5px solid var(--color-border);
+    background: var(--color-bg);
+    overflow: hidden;
+  }
+
+  .block-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .block-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .block-meta { flex: 1; }
+
+  .block-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .block-time {
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    margin-top: 2px;
+  }
+
+  .block-chevron {
+    font-size: 9px;
+    color: var(--color-text-tertiary);
+    transition: transform 0.2s;
+    flex-shrink: 0;
+  }
+
+  .block.open .block-chevron { transform: rotate(180deg); }
+
+  .block-body {
+    display: none;
+    border-top: 0.5px solid var(--color-border);
+    padding: 12px 14px;
+  }
+
+  .block.open .block-body { display: block; }
+
+  .step {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 11px;
+    align-items: flex-start;
+  }
+  .step:last-child { margin-bottom: 0; }
+
+  .step-num {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: var(--color-bg-secondary);
+    border: 0.5px solid var(--color-border-secondary);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-text {
+    font-size: 13px;
+    color: var(--color-text-primary);
+    line-height: 1.5;
+  }
+
+  .step-note {
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    margin-top: 3px;
+    line-height: 1.4;
+  }
+
+  .concerta-tag {
+    display: inline-block;
+    font-size: 10px;
+    background: #E6F1FB;
+    color: #185FA5;
+    border: 0.5px solid #85B7EB;
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+
+  .chore-tag {
+    display: inline-block;
+    font-size: 10px;
+    background: #FAEEDA;
+    color: #854F0B;
+    border: 0.5px solid #EF9F27;
+    border-radius: 4px;
+    padding: 1px 6px;
+    margin-left: 6px;
+  }
+
+  .rest-card {
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    color: var(--color-text-tertiary);
+    font-size: 14px;
+    border: 0.5px dashed var(--color-border-secondary);
+    border-radius: var(--radius-lg);
+    line-height: 1.6;
+  }
+
+  .rest-card .rest-label {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    color: var(--color-text-secondary);
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="sched">
+  <div class="header">
+    <div class="header-left">
+      <div class="date" id="today-date"></div>
+      <div class="title">Daily<br>Schedule</div>
+    </div>
+    <div class="word-badge">
+      <span class="label">your word</span>
+      <span class="word">dependable</span>
+    </div>
+  </div>
+
+  <div class="day-tabs" id="day-tabs"></div>
+  <div id="schedule-body"></div>
+</div>
+
+<script>
+const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+const workoutType = {
+  Mon: 'push', Wed: 'pull', Fri: 'push', Sat: 'pull',
+  Tue: 'bike', Thu: 'bike', Sun: 'rest'
+};
+
+const chores = {
+  Mon: 'Grocery list & errands',
+  Tue: 'Laundry',
+  Wed: 'Room clean & tidy',
+  Thu: 'Admin — emails, calls',
+  Fri: 'Weekly review & next-week plan',
+  Sat: 'Meal prep (2–3 hrs)',
+  Sun: 'Reset & week prep'
+};
+
+const blocks = [
+  {
+    id: 'morning',
+    name: 'Morning sequence',
+    time: '9:00 – 10:00 am',
+    color: '#1D9E75',
+    steps: [
+      { text: 'Wake. Glass of water immediately.', note: 'Before your phone does anything else.' },
+      { text: '10 min walk outside — no headphones.', note: 'Sunlight resets your circadian rhythm. Non-negotiable.' },
+      { text: 'Breakfast from meal prep.' },
+      { text: 'Morning pages — 3 sentences only.', note: 'What am I carrying? What will I do today? One word for who I\'m becoming.' },
+      { text: 'Shower. Get dressed like you\'re going somewhere.' },
+      { text: 'Open this schedule. Know what\'s next.' }
+    ]
+  },
+  {
+    id: 'skill',
+    name: 'Skill / output block',
+    time: '10:00 am – 12:30 pm',
+    color: '#185FA5',
+    concerta: true,
+    steps: [
+      { text: 'Read or listen — one article or chapter on AI.', note: 'Week 1 topic: what AI actually is, how it works, where it\'s going.' },
+      { text: 'Written output — minimum 150 words.', note: 'Not notes. A response. What do you think? What\'s wrong with it? What\'s interesting?' },
+      { text: '30 min rabbit hole on something the reading sparked.', note: 'Must stay on topic.' },
+      { text: 'Close everything. Write one sentence: what did I actually learn?' }
+    ]
+  },
+  {
+    id: 'physical',
+    name: 'Physical block',
+    time: '12:30 – 2:00 pm',
+    color: '#D85A30',
+    dynamic: true
+  },
+  {
+    id: 'admin',
+    name: 'Admin / chores',
+    time: '2:00 – 3:30 pm',
+    color: '#BA7517',
+    dynamic: 'chore'
+  },
+  {
+    id: 'afternoon',
+    name: 'Structured leisure',
+    time: '3:30 – 6:00 pm',
+    color: '#888780',
+    steps: [
+      { text: 'Screen window — intentional, not reactive.', note: 'Set a timer before you press play. 60 min max.' },
+      { text: 'Allowed: audiobook, podcast, music, walk, plants, any hobby.' },
+      { text: 'Rule: no YouTube without setting a timer first.', note: 'The ritual of choosing is what breaks the compulsion.' },
+      { text: '5:30 — start dinner prep or portion meal prep.' }
+    ]
+  },
+  {
+    id: 'evening',
+    name: 'Evening block',
+    time: '6:00 – 11:00 pm',
+    color: '#534AB7',
+    steps: [
+      { text: 'Dinner.' },
+      { text: 'Social window — call or text someone.', note: '15 minutes minimum. This is scheduled, not optional.' },
+      { text: 'Hobby or reading block.', note: 'Let your brain go somewhere genuinely interesting. Not a screen.' },
+      { text: '8:30 — second skill block or continued reading.', note: 'Good time for deeper AI reading or writing.' },
+      { text: '10:00 — wind-down begins. Dim lights. No new stimulating content.' },
+      { text: '10:30 — journal: 3 sentences.', note: 'What did I do today I\'ll remember? What was hard? What do I want tomorrow to feel like?' },
+      { text: '11:00 — read or podcast in bed.' }
+    ]
+  },
+  {
+    id: 'sleep',
+    name: 'Sleep',
+    time: '12:00 am',
+    color: '#3C3489',
+    steps: [
+      { text: 'Hard cutoff. Lights out.', note: '9 hrs in bed → 9 am wake.' }
+    ]
+  }
+];
+
+function getTodayIndex() {
+  const d = new Date().getDay();
+  return d === 0 ? 6 : d - 1;
+}
+
+function formatDate() {
+  return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+let activeDay = getTodayIndex();
+
+function renderTabs() {
+  document.getElementById('day-tabs').innerHTML = days.map((d, i) => {
+    const isRest = workoutType[d] === 'rest';
+    const isActive = i === activeDay;
+    return `<button class="day-tab${isActive ? ' active' : ''}${isRest ? ' rest' : ''}" onclick="setDay(${i})">${d}</button>`;
+  }).join('');
+}
+
+function renderBody() {
+  const day = days[activeDay];
+  const wt = workoutType[day];
+  const container = document.getElementById('schedule-body');
+
+  if (wt === 'rest') {
+    container.innerHTML = `<div class="rest-card"><div class="rest-label">Rest day</div><div>Recovery is part of the work.<br>Go outside, stay off screens, call someone.</div></div>`;
+    return;
+  }
+
+  const physicalSteps = wt === 'bike'
+    ? [
+        { text: 'Bike ride or extended walk — 45–60 min.', note: 'Active recovery. Keep it easy.' },
+        { text: 'Lunch from meal prep.' }
+      ]
+    : [
+        { text: `Workout — ${wt === 'push' ? 'Push Day A' : 'Pull Day B'} per your PDF.`, note: 'Target: ~80 min. Start by 12:30, finish by 2.' },
+        { text: 'Lunch from meal prep immediately after.' }
+      ];
+
+  const choreStep = { text: chores[day], tag: 'chore' };
+
+  let html = '';
+  for (const block of blocks) {
+    let steps = block.steps || [];
+    if (block.id === 'physical') steps = physicalSteps;
+    if (block.id === 'admin') steps = [choreStep];
+
+    html += `
+      <div class="block" id="block-${block.id}">
+        <div class="block-header" onclick="toggleBlock('${block.id}')">
+          <div class="block-dot" style="background:${block.color}"></div>
+          <div class="block-meta">
+            <div class="block-name">
+              ${block.name}
+              ${block.concerta ? '<span class="concerta-tag">concerta available</span>' : ''}
+            </div>
+            <div class="block-time">${block.time}</div>
+          </div>
+          <div class="block-chevron">▼</div>
+        </div>
+        <div class="block-body">
+          ${steps.map((s, i) => `
+            <div class="step">
+              <div class="step-num">${i + 1}</div>
+              <div>
+                <div class="step-text">${s.text}${s.tag === 'chore' ? '<span class="chore-tag">chore</span>' : ''}</div>
+                ${s.note ? `<div class="step-note">${s.note}</div>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  }
+
+  container.innerHTML = html;
+  const first = document.getElementById('block-morning');
+  if (first) first.classList.add('open');
+}
+
+function setDay(i) {
+  activeDay = i;
+  renderTabs();
+  renderBody();
+}
+
+function toggleBlock(id) {
+  document.getElementById('block-' + id).classList.toggle('open');
+}
+
+document.getElementById('today-date').textContent = formatDate();
+renderTabs();
+renderBody();
+</script>
+</body>
+</html>
